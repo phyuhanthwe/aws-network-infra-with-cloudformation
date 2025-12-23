@@ -1,0 +1,189 @@
+AWSTemplateFormatVersion: "2010-09-09"
+
+Resources:
+    cfVpcSg:
+      Type: AWS::EC2::VPC
+      Properties:
+        CidrBlock: '192.168.0.0/16'
+        EnableDnsHostnames: true
+        EnableDnsSupport: true
+        InstanceTenancy: 'default'
+        Tags: 
+          - Key: 'Name'
+            Value: 'cf-custom-vpc'
+          - Key: "Region"
+            Value: 'Singapore'
+    publicSubnet1:
+      Type: AWS::EC2::Subnet
+      Properties:
+        AvailabilityZone: 'ap-southeast-1a'
+        CidrBlock: '192.168.1.0/24'
+        MapPublicIpOnLaunch: true # decide public or private
+        Tags: 
+          - Key: 'Name'
+            Value: 'public-subnet-1'
+        VpcId: 
+          !Ref cfVpcSg # logical ID of VPC
+    publicSubnet2:
+      Type: AWS::EC2::Subnet
+      Properties:
+        AvailabilityZone: 'ap-southeast-1b'
+        CidrBlock: '192.168.2.0/24'
+        MapPublicIpOnLaunch: true # decide public or private
+        Tags: 
+          - Key: 'Name'
+            Value: 'public-subnet-2'
+        VpcId: 
+          !Ref cfVpcSg # logical ID of VPC
+    publicSubnet3:
+      Type: AWS::EC2::Subnet
+      Properties:
+        AvailabilityZone: 'ap-southeast-1c'
+        CidrBlock: '192.168.3.0/24'
+        MapPublicIpOnLaunch: true # decide public or private
+        Tags: 
+          - Key: 'Name'
+            Value: 'public-subnet-3'
+        VpcId: 
+          !Ref cfVpcSg # logical ID of VPC
+    cfMasterIGW:
+      Type: AWS::EC2::InternetGateway
+      Properties:
+        Tags: 
+          - Key: 'Name'
+            Value: 'cf-master-sg-igw'
+    attachVPCandIGW: #attach vpc to igw
+      Type: AWS::EC2::VPCGatewayAttachment
+      Properties:
+        InternetGatewayId: 
+          !Ref cfMasterIGW
+        VpcId: 
+          !Ref cfVpcSg
+    defaultRouteToIGW:
+      Type: AWS::EC2::Route
+      Properties:
+        DestinationCidrBlock: '0.0.0.0/0'
+        GatewayId: 
+          !Ref cfMasterIGW
+        RouteTableId: 'rtb-0625ea7648f2d9183'
+    privateSubnet1:
+      Type: AWS::EC2::Subnet
+      Properties:
+        AvailabilityZone: 'ap-southeast-1a'
+        CidrBlock: '192.168.4.0/24'
+        MapPublicIpOnLaunch: false # decide public or private
+        Tags: 
+          - Key: 'Name'
+            Value: 'private-subnet-1'
+        VpcId: 
+          !Ref cfVpcSg # logical ID of VPC
+    routeTableforPrivateSubnet1:
+      Type: AWS::EC2::RouteTable
+      Properties:
+        Tags: 
+          - Key: 'Name'
+            Value: 'Route Table for Private Subnet1'
+        VpcId: 
+         !Ref cfVpcSg
+    privateSubnet1RTAssociation:
+      Type: AWS::EC2::SubnetRouteTableAssociation
+      Properties:
+        RouteTableId: 
+          !Ref routeTableforPrivateSubnet1
+        SubnetId: 
+          !Ref privateSubnet1
+    privateSubnet2:
+      Type: AWS::EC2::Subnet
+      Properties:
+        AvailabilityZone: 'ap-southeast-1b'
+        CidrBlock: '192.168.5.0/24'
+        MapPublicIpOnLaunch: false # decide public or private
+        Tags: 
+          - Key: 'Name'
+            Value: 'private-subnet-2'
+        VpcId: 
+          !Ref cfVpcSg # logical ID of VPC  
+    routeTableforPrivateSubnet2:
+      Type: AWS::EC2::RouteTable
+      Properties:
+        Tags: 
+          - Key: 'Name'
+            Value: 'Route Table for Private Subnet2'
+        VpcId: 
+         !Ref cfVpcSg
+    privateSubnet2RTAssociation:
+      Type: AWS::EC2::SubnetRouteTableAssociation
+      Properties:
+        RouteTableId: 
+          !Ref routeTableforPrivateSubnet2
+        SubnetId: 
+          !Ref privateSubnet2
+    privateSubnet3:
+      Type: AWS::EC2::Subnet
+      Properties:
+        AvailabilityZone: 'ap-southeast-1c'
+        CidrBlock: '192.168.6.0/24'
+        MapPublicIpOnLaunch: false # decide public or private
+        Tags: 
+          - Key: 'Name'
+            Value: 'private-subnet-3'
+        VpcId: 
+          !Ref cfVpcSg # logical ID of VPC  
+    routeTableforPrivateSubnet3:
+      Type: AWS::EC2::RouteTable
+      Properties:
+        Tags: 
+          - Key: 'Name'
+            Value: 'Route Table for Private Subnet3'
+        VpcId: 
+         !Ref cfVpcSg
+    privateSubnet3RTAssociation:
+      Type: AWS::EC2::SubnetRouteTableAssociation
+      Properties:
+        RouteTableId: 
+          !Ref routeTableforPrivateSubnet3
+        SubnetId: 
+          !Ref privateSubnet3
+    natGatewayEIP1:  # only required for public NAT Gateway
+      Type: AWS::EC2::EIP
+      Properties:
+        Domain: 'vpc'
+        Tags: 
+          - Key: 'Name'
+            Value: 'NAT Gateway EIP1'
+    natGateway:
+      Type: AWS::EC2::NatGateway
+      Properties:
+        AllocationId: # only required for public NAT Gateway
+          !GetAtt natGatewayEIP1.AllocationId 
+        ConnectivityType: 'public'
+        SubnetId:
+          !Ref publicSubnet1 # public subnetID ap-southeast
+        Tags: 
+          - Key: 'Name'
+            Value: 'public-natGateway1'
+    privateRoute1ToNAt:
+      Type: AWS::EC2::Route
+      Properties:
+        DestinationCidrBlock: '0.0.0.0/0'
+        NatGatewayId: 
+          !Ref natGateway
+        RouteTableId: 
+          !Ref routeTableforPrivateSubnet1
+    privateRoute2ToNAt:
+      Type: AWS::EC2::Route
+      Properties:
+        DestinationCidrBlock: '0.0.0.0/0'
+        NatGatewayId: 
+          !Ref natGateway
+        RouteTableId: 
+          !Ref routeTableforPrivateSubnet2
+    privateRoute3ToNAt:
+      Type: AWS::EC2::Route
+      Properties:
+        DestinationCidrBlock: '0.0.0.0/0'
+        NatGatewayId: 
+          !Ref natGateway
+        RouteTableId: 
+          !Ref routeTableforPrivateSubnet3
+    
